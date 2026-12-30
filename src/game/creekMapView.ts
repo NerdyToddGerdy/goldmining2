@@ -117,7 +117,7 @@ export class CreekMapView extends Container {
     this.height_ = height;
     this.hitArea = new Rectangle(0, 0, width, height);
     this.title.text = this.titleText();
-    this.title.position.set(width / 2, this.short ? 36 : 58);
+    this.title.position.set(width / 2, this.short ? 46 : 58);
     this.labels.removeChildren().forEach((c) => c.destroy());
     const style = { fill: 0xefe6cf, fontSize: 13, fontFamily: 'Georgia, serif' };
     this.creek.creekSpots.forEach((spot, i) => this.addLabel(String(i + 1), spot, style));
@@ -301,7 +301,7 @@ export class CreekMapView extends Container {
 
   /** The band the map is drawn in: below the hint and title, above the button bar. */
   private get band(): { top: number; bottom: number } {
-    return this.short ? { top: 62, bottom: this.height_ - 58 } : { top: 90, bottom: this.height_ - 70 };
+    return this.short ? { top: 72, bottom: this.height_ - 58 } : { top: 90, bottom: this.height_ - 70 };
   }
 
   /** How far spots sit from the creek's centre line. */

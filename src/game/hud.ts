@@ -519,6 +519,8 @@ export class Hud {
     // The clock and cash are the tablet's lock screen: tap them to open it.
     this.cashButton = this.root.querySelector('.hud-cash') as HTMLElement;
     this.cashButton.addEventListener('click', () => (this.tabletOpen ? this.closeTablet() : this.openTablet()));
+    // The hint stops short of the clock, however wide the date and cash make it.
+    new ResizeObserver(() => this.root.style.setProperty('--clock-w', `${this.cashButton.offsetWidth}px`)).observe(this.cashButton);
     this.panel = this.root.querySelector('.hud-panel') as HTMLElement;
     this.tablet = this.root.querySelector('.tablet') as HTMLElement;
     this.tabletBody = this.root.querySelector('.tablet-body') as HTMLElement;
@@ -556,6 +558,7 @@ export class Hud {
       const target = (e.target as HTMLElement).closest<HTMLElement>('[data-t], [data-ttab], [data-claim], [data-go]');
       if (!target) return;
       if (target.dataset.t === 'close') return this.closeTablet();
+      if (target.dataset.t === 'startover') return this.on.newCreek();
       if (target.dataset.ttab) {
         this.tabletTab = target.dataset.ttab as TabletTab;
         this.tabletKey = '';
@@ -1085,7 +1088,6 @@ export class Hud {
         ['Zoom in (W)', () => this.on.zoomMap(1.3)],
         ['Zoom out (S)', () => this.on.zoomMap(1 / 1.3)],
         ['Fit the map (F)', () => this.on.zoomMap(0)],
-        ['Start over', () => this.on.newCreek()],
       ];
     }
     const selected = state.selectedSpot;
@@ -1971,7 +1973,9 @@ export class Hud {
       record +
       (this.messages.length
         ? `<h4>Recent</h4><ul class="messages">${this.messages.map((m) => `<li><span class="small">${m.when}</span>${escapeHtml(forInput(m.text))}</li>`).join('')}</ul>`
-        : '')
+        : '') +
+      `<h4>Game</h4><p><button type="button" data-t="startover">Start over</button></p>` +
+      `<p><a href="https://nerdygerdy.net/" target="_blank" rel="noopener">More games at nerdygerdy.net</a></p>`
     );
   }
 

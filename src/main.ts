@@ -167,6 +167,8 @@ async function start(): Promise<void> {
     prompt.textContent = readSave() ? `${verb} to carry on` : `${verb} to start at the creek`;
   }
   const sound = new Sound();
+  // The link on the title card opens the other games, not this one.
+  for (const type of ['click', 'keydown']) overlay?.querySelector('a')?.addEventListener(type, (e) => e.stopPropagation());
   overlay?.addEventListener('click', () => {
     sound.unlock();
     overlay.remove();
@@ -222,6 +224,9 @@ async function start(): Promise<void> {
   let cleaningOut = false;
   let sluiceEvents: SluiceStepEvents | null = null;
   const sluiceHere = (): Sluice | null => (spot ? session.sluiceAt(creek.id, spot.id) : null);
+  // A saved game doesn't keep the intake setting, so pick up at one that suits the site.
+  const setUp = session.sluicePlace;
+  if (setUp) sluiceFlow = session.sluiceAt(setUp.creekId, setUp.spotId)?.steadyIntake ?? sluiceFlow;
   /** The highbanker: set up on the bank beside a spot, its throttle, and a prime under way. */
   const highbankerHere = (): Highbanker | null => (spot ? session.highbankerAt(creek.id, spot.id) : null);
   /** The trommel: set up on a gravel bar beside a spot, its drum speed and spray. */
@@ -1178,6 +1183,8 @@ async function start(): Promise<void> {
       }
       if (result !== 'set') return;
       cleaningOut = false;
+      const placed = sluiceHere();
+      if (placed) sluiceFlow = placed.steadyIntake;
       const moved = before !== null && (before.creekId !== creek.id || before.spotId !== spot.id);
       hud.toast(
         `${moved ? `You take the sluice down at ${region.creek(before.creekId).profile.name}, wash its moss into your jar, and carry it here. ` : ''}` +
@@ -1186,7 +1193,9 @@ async function start(): Promise<void> {
             ? session.sluiceKit.pump!.fuel > 0
               ? ' The pump draws from a settling pool to feed it.'
               : ' The pump is set to feed it from a settling pool, but its tank is dry: refuel it (G).'
-            : ''),
+            : placed && !placed.keepsUp
+              ? ' The water is weak here even with the intake wide open, so let each shovelful wash through before the next.'
+              : ''),
       );
     },
     takeDownSluice: () => {

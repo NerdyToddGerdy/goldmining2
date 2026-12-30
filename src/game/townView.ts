@@ -22,7 +22,9 @@ export class TownView extends Container {
   layout(width: number, height: number): void {
     this.width_ = width;
     this.height_ = height;
-    this.sign.position.set(width / 2, height * 0.08);
+    // Below the hint line; a short screen has no room for both, and the panel names the place.
+    this.sign.visible = height >= 500;
+    this.sign.position.set(width / 2, Math.max(54, height * 0.08));
   }
 
   update(dt: number, session: PanningSession): void {

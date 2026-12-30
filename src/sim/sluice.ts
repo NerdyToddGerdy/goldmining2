@@ -102,6 +102,8 @@ export const SLUICE_TUNING = {
   headerMax: 2,
   underpowered: 0.3,
   overpowered: 0.62,
+  /** Balanced power that carries off a shovelful every 2 s, the pace of holding Feed, before the header backs up. */
+  steadyPower: 0.58,
   /** Chance a piece is caught at ideal flow with fresh moss. */
   capture: { fine: 0.88, flake: 0.97, picker: 0.995 } as Record<GoldSize, number>,
   /** How much of that chance full overpower takes away. */
@@ -341,6 +343,17 @@ export class Sluice {
   power(controls: SluiceControls): number {
     const T = SLUICE_TUNING;
     return clamp01(controls.flow) * clamp01(this.sourceFlow) * (T.slopeBase + T.slopePerSlope * clamp01(this.slope));
+  }
+
+  /** The intake setting that runs this site balanced and keeps up with steady shovelling: wide open where the water is weak. */
+  get steadyIntake(): number {
+    const full = this.power({ flow: 1 });
+    return full > SLUICE_TUNING.steadyPower ? SLUICE_TUNING.steadyPower / full : 1;
+  }
+
+  /** Enough water here to keep up with steady shovelling. */
+  get keepsUp(): boolean {
+    return this.power({ flow: 1 }) >= SLUICE_TUNING.steadyPower * 0.95;
   }
 
   classify(power: number): SluiceState {

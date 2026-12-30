@@ -69,6 +69,27 @@ function average(runs: (seed: number) => Run, n = 20) {
 }
 
 describe('Sluice', () => {
+  /** Jams in ten shovelfuls at the pace of holding Feed (one every 2 s), at the intake a new sluice starts on. */
+  const jamsAtSteadyPace = (site: SluiceSite): number =>
+    average((s) => run(s, { flow: new Sluice(createRng(1), site).steadyIntake, interval: 2, loads: 10, cleanoutEvery: 99, site })).jams;
+
+  it('starts at an intake that takes steady shovelling without jamming, wherever the water allows it', () => {
+    for (const flow of [0.6, 0.7, 0.8, 0.9, 1]) {
+      for (const slope of [0.3, 0.5, 0.7, 1]) {
+        const sluice = new Sluice(createRng(1), { slope, flow });
+        if (!sluice.keepsUp) continue;
+        expect(jamsAtSteadyPace({ slope, flow }), `slope ${slope}, flow ${flow}`).toBe(0);
+        expect(sluice.classify(sluice.power({ flow: sluice.steadyIntake }))).toBe('balanced');
+      }
+    }
+  });
+
+  it('starts wide open, and says it cannot keep up, where the water is weak', () => {
+    const weak = new Sluice(createRng(1), { slope: 0.4, flow: 0.6 });
+    expect(weak.steadyIntake).toBe(1);
+    expect(weak.keepsUp).toBe(false);
+  });
+
   it('is deterministic for a seed', () => {
     const a = run(3, { flow: 0.75, interval: 2.5 });
     const b = run(3, { flow: 0.75, interval: 2.5 });
