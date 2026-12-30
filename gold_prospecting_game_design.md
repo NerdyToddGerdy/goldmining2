@@ -829,7 +829,7 @@ Early game values should remain approximate. Better equipment, trained operators
 
 - **Setting up:** a bought sluice sets up only at a sluice site on a creek bend, in the creek beside a dig spot. Moving it or taking it down washes its moss into the concentrate jar.
 - **Feeding:** shovelfuls go straight from the hole into the header. Feed rate is simply how fast the player shovels, and a brim-full or jammed header refuses more.
-- **Water:** a Water slider sets the intake. Each site's slope and flow decide what power that gives, so the balanced setting differs from site to site.
+- **Water:** a Water slider sets the intake. Each site's slope and flow decide what power that gives, so the balanced setting differs from site to site. A sluice starts at the setting that suits its site: balanced, and quick enough for a shovelful every two seconds. Where the water is too weak for that it starts wide open, and the message on setting it up says to feed it slower.
 - **Reading it:** the bank view shows a small sluice for reading at a glance. The close-up shows the header heap, the water sheet, eddies, whitewater, moss darkening, tailings and escaping gold. The inspection panel reports only in words (fresh, loading, heavy, full), never numbers.
 - **Clogs:** tapping the header rakes a clog. Raking out a full jam costs a little of the moss.
 - **Cleanout:** "Clean out" stops feeding while clean water rinses the riffles. The player chooses when to lift the mat: early brings more gravel to pan, late strips fines. The mat washes into the concentrate jar, and panning the jar gives the delayed reveal.
