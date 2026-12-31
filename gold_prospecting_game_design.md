@@ -555,6 +555,7 @@ Example warning:
   - Measured on typical ground, an operator on a sluice or highbanker brings in roughly three times their wage while the ground lasts, and a hand panning or rocking a little over theirs.
 - **Placing:** each stretch takes as many hands as the ground has room and work for: two on a creek stretch, bend or ravine, three on a dry wash, four on a gravel bar, never any at the Home Creek. Hands can be called back to town and sent elsewhere.
 - **Jobs, set per site, not per worker:** the player switches on the work they want at each stretch, and the crew there fills them in the order they were switched on. An operator job waits for a free operator. Any other job takes a hand first, and a spare operator if no hand is free. Only jobs the ground can take are offered.
+- **Asking someone in particular (optional):** each worker's row has a Job picker, so a seasoned hand can be put on the panning and a green one on hauling. Left at "Any job", they fill jobs in order as above. One worker to a job: picking one someone else has takes it over, and picking one that's off switches it on. The choice is dropped when the worker moves or is let go, or the job is switched off. The machines still need an operator, and a foreman takes no job.
   - **Sluice and highbanker:** the player's own if it's set up at that stretch, otherwise a crew unit.
   - **Rocker and drywasher:** crew units.
   - **Pan:** by hand. Visible gold goes in the crew's poke, and black sand with its hidden fines in the crew bucket.

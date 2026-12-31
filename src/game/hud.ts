@@ -30,6 +30,8 @@ import {
   type ClaimHealth,
   type ClaimOverview,
   OPERATOR_JOBS,
+  canDo,
+  type Worker,
   type Economy,
   FUEL_CAN,
   MAGNET_TUNING,
@@ -185,6 +187,8 @@ export interface HudActions {
   openMagnet(): void;
   /** Move one worker: to a stretch (its creek id), the settling tub in town (TOWN_SITE), or to wait in town (null). */
   moveWorker(workerId: number, to: number | null): void;
+  /** Ask a worker to take a job where they are, or null to let them take whatever's next. */
+  assignJob(workerId: number, job: JobKind | null): void;
   // Spiral wheel
   openSpiral(): void;
   closeSpiral(): void;
@@ -1235,7 +1239,7 @@ export class Hud {
   private officeKey(state: HudState): string {
     const { economy, crew } = state;
     const claims = economy.allClaims.map((c) => `${c.creekId}${c.status}${c.owed.toFixed(2)}${Math.round(state.region.creek(c.creekId).groundLeft * 10)}`).join();
-    const workers = crew.workers.map((w) => `${w.id}@${w.siteId}`).join();
+    const workers = crew.workers.map((w) => `${w.id}@${w.siteId}:${w.job ?? ''}`).join();
     const sites = crew.sites.map((s) => `${s.creekId}:${s.policy}:${s.jobs.join('+')}:${JOB_KINDS.map((j) => s.idle[j] ?? '').join('')}`).join();
     const town = crew.findSite(TOWN_SITE);
     const tub = town ? `${town.bucket.blackSand.toFixed(2)}/${(town.bucket.magnetite ?? 0).toFixed(2)}/${town.poke.length}` : '';
@@ -1284,7 +1288,8 @@ export class Hud {
     if (counter > 0) lines.push(`<p class="found">${counter} piece${counter === 1 ? '' : 's'} of gold at the counter. <button type="button" data-action="counter">Collect</button></p>`);
     if (session.jar.blackSand > 0.01) lines.push(`<button type="button" data-action="leavejar">Leave the jar's black sand in the tub</button>`);
     lines.push(
-      `<p class="small">Working it: ${here.length ? here.map((w) => `${workerWords(w)} ${this.letGo(w)}`).join(' · ') : 'nobody'} (room for ${STAFF_TUNING.townCrewMax}).</p>` +
+      `<p class="small">Working it: ${here.length ? '' : 'nobody '}(room for ${STAFF_TUNING.townCrewMax}).</p>` +
+        this.crewJobList(here, state) +
         `<div class="send-row">${this.assignSelect(TOWN_SITE, state)} ` +
         `<button type="button" data-action="recall" data-creek="${TOWN_SITE}" ${here.length ? '' : 'disabled'}>Call one back</button></div>`,
     );
@@ -1323,7 +1328,7 @@ export class Hud {
     // The crew as a whole.
     const crewLines = [
       `<b>Your crew</b> <span class="small">${crew.workers.length ? `${crew.workers.length} on the payroll · ${money(crew.dailyWages)} a day` : 'nobody yet'}</span>`,
-      '<p class="small">Your crew works your stretches while you are elsewhere: slower and less careful than you, so they buy you time, not gold. <b>Hands</b> pan, rock, haul, screen loads, prospect and finish concentrate. <b>Operators</b> also run the sluice, highbanker, trommel and drywasher. Send them to a stretch and switch on the jobs you want there; jobs are filled in the order you switched them on. What they make waits for you to collect at the stretch.</p>',
+      '<p class="small">Your crew works your stretches while you are elsewhere: slower and less careful than you, so they buy you time, not gold. <b>Hands</b> pan, rock, haul, screen loads, prospect and finish concentrate. <b>Operators</b> also run the sluice, highbanker, trommel and drywasher. Send them to a stretch and switch on the jobs you want there; jobs are filled in the order you switched them on, or choose who does what beside their name. What they make waits for you to collect at the stretch.</p>',
     ];
     if (crew.wagesOwed > 0) crewLines.push(`<p class="small">Wages owed: ${owing(crew.wagesOwed)}.</p>`);
     // The day's applicants, each with their own skill, pace and asking wage.
@@ -1379,7 +1384,8 @@ export class Hud {
       const foreman = crew.foremanAt(claim.creekId);
       const lift = crew.foremanLift(creek);
       lines.push(
-        `<p class="small">Crew here: ${diggers.length ? diggers.map((w) => `${workerWords(w)} ${this.letGo(w)}`).join(' · ') : 'none'} (room for ${cap}).</p>` +
+        `<p class="small">Crew here: ${diggers.length ? '' : 'none '}(room for ${cap}).</p>` +
+          this.crewJobList(diggers, state) +
           (foreman ? `<p class="small">Foreman: ${workerWords(foreman)} ${this.letGo(foreman)}. ${liftWords(lift)}</p>` : '') +
           `<div class="send-row">${this.assignSelect(claim.creekId, state)} ` +
           `<button type="button" data-action="recall" data-creek="${claim.creekId}" ${here.length ? '' : 'disabled'}>Call one back</button></div>`,
@@ -1587,11 +1593,13 @@ export class Hud {
     else this.on.openRocker();
   }
 
-  /** A Where dropdown moves someone; a Send someone… picker sends the one picked. */
+  /** A Where dropdown moves someone, a Job one sets their work; a Send someone… picker sends the one picked. */
   private onCrewSelect(e: Event): void {
-    const select = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-move], select[data-assign]');
+    const select = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-move], select[data-assign], select[data-job-for]');
     if (!select) return;
-    if (select.dataset.move) {
+    if (select.dataset.jobFor) {
+      this.on.assignJob(Number(select.dataset.jobFor), (select.value || null) as JobKind | null);
+    } else if (select.dataset.move) {
       this.on.moveWorker(Number(select.dataset.move), select.value === 'idle' ? null : Number(select.value));
     } else if (select.value) {
       this.on.moveWorker(Number(select.value), Number(select.dataset.assign));
@@ -1635,7 +1643,7 @@ export class Hud {
       .filter((c) => c.status === 'held')
       .map((c) => claimOverview(region.creek(c.creekId), c, world))
       .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || region.creek(a.creekId).profile.name.localeCompare(region.creek(b.creekId).profile.name));
-    const key = `${this.tabletTab}:${this.tabletSelected}:${clock}:${views.map((v) => `${v.creekId}${v.status}${v.warnings.length}${v.jobs.map((j) => j.state).join('')}${Math.round(v.groundLeft * 10)}${v.waiting.gold}${v.waiting.sand.toFixed(1)}`).join()}:${crew.workers.map((w) => `${w.id}@${w.siteId}`).join()}:${state.money.state}:${session.vial.length}:${session.jar.blackSand.toFixed(2)}:${session.fuelCans}:${OUTFITTER.map((g) => (session.owns(g.id) ? 1 : 0)).join('')}:${JSON.stringify(session.sluicePlace)}:${JSON.stringify(session.highbankerPlace)}:${region.leads.map((l) => `${l.id}${l.status}`).join()}:${region.offers.length}:${Math.round(region.home.groundLeft * 20)}:${crew.returned.blackSand.toFixed(2)}:${session.milestones.size}`;
+    const key = `${this.tabletTab}:${this.tabletSelected}:${clock}:${views.map((v) => `${v.creekId}${v.status}${v.warnings.length}${v.jobs.map((j) => j.state).join('')}${Math.round(v.groundLeft * 10)}${v.waiting.gold}${v.waiting.sand.toFixed(1)}`).join()}:${crew.workers.map((w) => `${w.id}@${w.siteId}:${w.job ?? ''}`).join()}:${state.money.state}:${session.vial.length}:${session.jar.blackSand.toFixed(2)}:${session.fuelCans}:${OUTFITTER.map((g) => (session.owns(g.id) ? 1 : 0)).join('')}:${JSON.stringify(session.sluicePlace)}:${JSON.stringify(session.highbankerPlace)}:${region.leads.map((l) => `${l.id}${l.status}`).join()}:${region.offers.length}:${Math.round(region.home.groundLeft * 20)}:${crew.returned.blackSand.toFixed(2)}:${session.milestones.size}`;
     if (key === this.tabletKey) return;
     this.tabletKey = key;
     for (const tab of this.tablet.querySelectorAll<HTMLElement>('[data-ttab]')) {
@@ -1703,7 +1711,7 @@ export class Hud {
             `<tr><td>Counter</td><td>${counter ? `${counter} piece${counter === 1 ? '' : 's'} of gold waiting: collect in town` : 'nothing waiting'}</td></tr>` +
             `<tr><td>Crew</td><td>${
               atTub.length
-                ? `<ul class="crew-moves">${atTub.map((w) => `<li>${workerWords(w)} <label>Move to ${this.whereSelect(w, state)}</label> ${this.letGo(w)}</li>`).join('')}</ul>`
+                ? `<ul class="crew-moves">${atTub.map((w) => `<li>${workerWords(w)} ${this.jobLabel(w, state)} <label>Move to ${this.whereSelect(w, state)}</label> ${this.letGo(w)}</li>`).join('')}</ul>`
                 : `nobody yet (room for ${STAFF_TUNING.townCrewMax})`
             }${this.assignSelect(TOWN_SITE, state)}</td></tr></table>` +
             `<p class="small">Jobs: tap to switch on or off.</p>${this.townJobToggles(state)}${this.policyToggles(TOWN_SITE, state)}` +
@@ -1728,14 +1736,14 @@ export class Hud {
       const order = (w: { siteId: number | null }): number => (w.siteId === null ? 2 : w.siteId === TOWN_SITE ? 1 : 0);
       const rows = [...crew.workers].sort((x, y) => order(x) - order(y) || (x.siteId ?? 0) - (y.siteId ?? 0) || x.id - y.id);
       const crewSheet =
-        `<div class="sheet-wrap"><table class="sheet"><thead><tr><th class="rownum"></th><th>Name</th><th>Role</th><th>Skill</th><th>Pace</th><th class="num">Wage a day</th><th>Where</th><th></th></tr></thead><tbody>` +
+        `<div class="sheet-wrap"><table class="sheet"><thead><tr><th class="rownum"></th><th>Name</th><th>Role</th><th>Skill</th><th>Pace</th><th class="num">Wage a day</th><th>Where</th><th>Job</th><th></th></tr></thead><tbody>` +
         rows
           .map(
             (w, i) =>
-              `<tr><td class="rownum">${i + 1}</td><td>${w.name}</td><td>${ROLE_WORDS[w.role]}</td><td>${w.skill}</td><td>${w.pace}</td><td class="num">${money(w.wage)}</td><td>${this.whereSelect(w, state)}</td><td>${this.letGo(w)}</td></tr>`,
+              `<tr><td class="rownum">${i + 1}</td><td>${w.name}</td><td>${ROLE_WORDS[w.role]}</td><td>${w.skill}</td><td>${w.pace}</td><td class="num">${money(w.wage)}</td><td>${this.whereSelect(w, state)}</td><td>${this.jobSelect(w, state) || '–'}</td><td>${this.letGo(w)}</td></tr>`,
           )
           .join('') +
-        `</tbody><tfoot><tr><td class="rownum"></td><td>${rows.length} crew</td><td colspan="3"></td><td class="num">${money(crew.dailyWages)}</td><td colspan="2"></td></tr></tfoot></table></div>`;
+        `</tbody><tfoot><tr><td class="rownum"></td><td>${rows.length} crew</td><td colspan="3"></td><td class="num">${money(crew.dailyWages)}</td><td colspan="3"></td></tr></tfoot></table></div>`;
       const sites = views.filter((v) => v.crew.length > 0);
       const claimSheet = sites.length
         ? `<h4>Claims</h4><div class="sheet-wrap"><table class="sheet"><thead><tr><th class="rownum"></th><th>Claim</th><th class="num">Digging</th><th>Foreman</th><th>Jobs on</th><th class="num">Wages a day</th><th>Needs</th></tr></thead><tbody>` +
@@ -1755,7 +1763,7 @@ export class Hud {
         : '';
       this.tabletBody.innerHTML =
         crewSheet + claimSheet + (spares.length ? `<p class="small">Spare crew gear: ${spares.join(', ')}.</p>` : '') +
-        `<p class="small">Change Where to move someone: straight to another claim, to the settling tub in town, or to wait in town. Claims have room for only so many.</p>` +
+        `<p class="small">Change Where to move someone: straight to another claim, to the settling tub in town, or to wait in town. Claims have room for only so many. Change Job to say who does what; "Any job" lets them take whatever comes next.</p>` +
         `<p class="small"><b>Hands</b> pan, rock, haul, screen loads, prospect and finish concentrate. <b>Operators</b> also run the sluice, highbanker, trommel and drywasher. A <b>foreman</b> takes no job: they lift the whole crew at one stretch, as far as your field notes cover the ground. Seasoned hands lose less gold, quick ones get through more ground. Hire them in town.</p>`;
       return;
     }
@@ -2058,6 +2066,40 @@ export class Hud {
   }
 
   /**
+   * What a worker does where they are: one they've been asked to take, or whatever comes next.
+   * Picking a job that's off switches it on; picking one someone else has takes it over. Nothing to
+   * choose for a foreman, or anyone waiting in town.
+   */
+  private jobSelect(w: Worker, state: HudState): string {
+    const { crew, region } = state;
+    if (w.siteId === null || w.role === 'foreman') return '';
+    const creek = w.siteId === TOWN_SITE ? null : region.creek(w.siteId);
+    const fits = creek ? JOB_KINDS.filter((job) => jobFits(job, creek)) : TOWN_JOBS;
+    const now = crew.assignments(w.siteId).find((a) => a.worker.id === w.id);
+    const others = crew.workersAt(w.siteId).filter((o) => o.id !== w.id);
+    const options = fits.map((job) => {
+      const holder = others.find((o) => o.job === job);
+      const why = !canDo(w, job) ? ' (needs an operator)' : holder ? ` (${holder.name}'s)` : '';
+      return `<option value="${job}" ${w.job === job ? 'selected' : ''} ${canDo(w, job) ? '' : 'disabled'}>${JOB_NAMES[job]}${why}</option>`;
+    });
+    return (
+      `<select class="jobpick" data-job-for="${w.id}" aria-label="What ${w.name} does">` +
+      `<option value="">Any job${w.job ? '' : now ? ` (now: ${JOB_NAMES[now.job]})` : ' (spare)'}</option>${options.join('')}</select>`
+    );
+  }
+
+  private jobLabel(w: Worker, state: HudState): string {
+    const select = this.jobSelect(w, state);
+    return select ? `<label>Job ${select}</label>` : '';
+  }
+
+  /** The crew at one place in the town panel: who they are, what each does, and letting them go. */
+  private crewJobList(workers: readonly Worker[], state: HudState): string {
+    if (workers.length === 0) return '';
+    return `<ul class="crew-moves small">${workers.map((w) => `<li>${workerWords(w)} ${this.letGo(w)} ${this.jobLabel(w, state)}</li>`).join('')}</ul>`;
+  }
+
+  /**
    * "Send someone…" to a claim or the settling tub: every worker not already there, by name, role,
    * skill and pace, from wherever they are. Anyone who can't go (no room, a foreman already there,
    * a foreman to the tub) is listed but greyed, with why. Picking one sends that person.
@@ -2142,7 +2184,7 @@ export class Hud {
       `<table class="tablet-table">` +
       `<tr><td>Crew</td><td>${
         state.crew.workersAt(v.creekId).length
-          ? `<ul class="crew-moves">${state.crew.workersAt(v.creekId).map((w) => `<li>${workerWords(w)} <label>Move to ${this.whereSelect(w, state)}</label> ${this.letGo(w)}</li>`).join('')}</ul>`
+          ? `<ul class="crew-moves">${state.crew.workersAt(v.creekId).map((w) => `<li>${workerWords(w)} ${this.jobLabel(w, state)} <label>Move to ${this.whereSelect(w, state)}</label> ${this.letGo(w)}</li>`).join('')}</ul>`
           : 'none yet'
       }${this.assignSelect(v.creekId, state)}</td></tr>` +
       (state.crew.foremanAt(v.creekId) ? `<tr><td>Foreman</td><td>${liftWords(state.crew.foremanLift(creek))}</td></tr>` : '') +
@@ -2151,7 +2193,7 @@ export class Hud {
       `<tr><td>Ground left</td><td>about ${Math.round(v.groundLeft * 10) * 10}%, ${days}</td></tr>` +
       `<tr><td>Take</td><td>${take}</td></tr>` +
       `<tr><td>Waiting to collect</td><td>crew bucket ${sand}${v.waiting.gold ? `, ${v.waiting.gold} piece${v.waiting.gold === 1 ? '' : 's'} of gold in the poke` : ''}</td></tr>` +
-      `</table><p class="small">Jobs: tap to switch on or off. The crew fills them in the order they're switched on.</p>${this.jobToggles(v.creekId, state, v.jobs)}` +
+      `</table><p class="small">Jobs: tap to switch on or off. The crew fills them in the order they're switched on, unless you pick someone's job beside their name.</p>${this.jobToggles(v.creekId, state, v.jobs)}` +
       this.policyToggles(v.creekId, state) +
       `<div class="sheet-actions"><button type="button" data-go="${v.creekId}">Walk there</button>` +
       `<button type="button" class="danger" data-action="release" data-creek="${v.creekId}">Release the claim</button></div></div>`
