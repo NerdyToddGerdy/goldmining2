@@ -16,7 +16,7 @@ import type { Rng } from './rng';
  * Bump SAVE_VERSION whenever the shape changes, and add a migration rather than discarding
  * old saves: losing a player's vial is worse than a little migration code.
  */
-export const SAVE_VERSION = 26;
+export const SAVE_VERSION = 27;
 
 const SCREENS = ['creek', 'bank', 'pan', 'town', 'region', 'sluice', 'classifier', 'rocker', 'highbanker', 'drywasher', 'trommel'] as const;
 
@@ -292,6 +292,10 @@ function migrate(data: unknown): unknown {
   if (save.version === 25) {
     // Nothing to change: a pan in progress without a riffled side is the steel pan everyone started with.
     save = { ...save, version: 26 };
+  }
+  if (save.version === 26) {
+    // Nothing to change: with nobody asked to take a job, the crew fill jobs as they always have.
+    save = { ...save, version: 27 };
   }
   return save;
 }

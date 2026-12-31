@@ -5,6 +5,7 @@ import {
   TOWN_JOBS,
   TOWN_SITE,
   DIGGING_JOBS,
+  JOB_KINDS,
   POLICY_TUNING,
   SiteCrew,
   crewDaysLeft,
@@ -35,10 +36,12 @@ import { traitsOf } from './sites';
 
 /**
  * The crew (see "Staffing System" in the design doc): general hands the player hires, sends out to
- * their stretches, and sets to work with a site-level job list, not per-worker orders.
+ * their stretches, and sets to work with a site-level job list. The player may also ask a
+ * particular worker to take a particular job; nobody has to be told.
  *
  * Each site takes as many hands as the ground has room and work for (none at the Home Creek). The
- * site's hands fill its jobs in the order the player switched them on: running the sluice or the
+ * site's hands fill its jobs in the order the player switched them on, after anyone asked to take a
+ * particular one has theirs: running the sluice or the
  * highbanker (the player's own if it's set up there, else a crew unit), rocking, drywashing,
  * panning, screening loads through a classifier, hauling (which speeds everyone else up),
  * prospecting the gullies and country around for leads, and finishing the crew's concentrate.
@@ -96,6 +99,21 @@ export interface Worker {
   readonly pace: Pace;
   /** The stretch they're working, TOWN_SITE at the crew's station in town, or null waiting in town. */
   siteId: number | null;
+  /** The job the player asked them to take where they are now; unset, they take whatever's next. */
+  job?: JobKind;
+}
+
+/** Whether a worker can do a job at all: foremen take none, and only operators run the machines. */
+export function canDo(worker: Pick<Worker, 'role'>, job: JobKind): boolean {
+  return worker.role !== 'foreman' && (worker.role === 'operator' || !OPERATOR_JOBS.includes(job));
+}
+
+export type AssignResult = 'assigned' | 'cleared' | 'noWorker' | 'notPlaced' | 'cantDo' | 'doesntFit';
+
+/** Move someone (to a site, or null for waiting in town). What they were asked to do stays behind. */
+function station(worker: Worker, siteId: number | null): void {
+  worker.siteId = siteId;
+  delete worker.job;
 }
 
 export interface CrewSnapshot {
@@ -160,7 +178,12 @@ export class Crew {
     if (!saved) return;
     const copy = structuredClone(saved) as CrewSnapshot;
     // Hands hired before roles were all paid an operator's wage: they are operators.
-    this.workers = copy.workers.map((w) => ({ ...w, role: w.role ?? 'operator', skill: w.skill ?? 'fair', pace: w.pace ?? 'steady' }));
+    this.workers = copy.workers.map(({ job, ...w }) => {
+      const worker: Worker = { ...w, role: w.role ?? 'operator', skill: w.skill ?? 'fair', pace: w.pace ?? 'steady' };
+      // Saved data is not trusted: keep only a job this worker could really have been given.
+      if (job && JOB_KINDS.includes(job) && worker.siteId !== null && canDo(worker, job)) worker.job = job;
+      return worker;
+    });
     this.applicants = [...(copy.applicants ?? [])];
     this.applicantsDay = copy.applicantsDay ?? -1;
     for (const site of copy.sites) this.sites.push(new SiteCrew(rng, site.creekId, site));
@@ -297,7 +320,7 @@ export class Crew {
     if (here >= STAFF_TUNING.townCrewMax) return 'full';
     const worker = role ? this.idleOf(role)[0] : this.idleWorkers.find((w) => w.role !== 'foreman');
     if (!worker || worker.role === 'foreman') return 'noneFree';
-    worker.siteId = TOWN_SITE;
+    station(worker, TOWN_SITE);
     this.site(TOWN_SITE);
     return 'sent';
   }
@@ -309,6 +332,7 @@ export class Crew {
     if (site.jobs.includes(job)) {
       site.jobs = site.jobs.filter((j) => j !== job);
       delete site.idle[job];
+      this.unassign(TOWN_SITE, job);
       return 'off';
     }
     site.jobs.push(job);
@@ -362,7 +386,7 @@ export class Crew {
     if (worker.role === 'foreman') {
       if (this.foremanAt(creek.id)) return 'hasForeman';
     } else if (this.diggersAt(creek.id).length >= traitsOf(creek.profile.site).crewMax) return 'full';
-    worker.siteId = creek.id;
+    station(worker, creek.id);
     this.site(creek.id);
     return 'sent';
   }
@@ -380,7 +404,7 @@ export class Crew {
     if (to === TOWN_SITE) {
       if (worker.role === 'foreman') return 'foremanNotAtStation';
       if (this.workersAt(TOWN_SITE).length >= STAFF_TUNING.townCrewMax) return 'full';
-      worker.siteId = TOWN_SITE;
+      station(worker, TOWN_SITE);
       this.site(TOWN_SITE);
       return 'moved';
     }
@@ -393,7 +417,7 @@ export class Crew {
       } else if (this.diggersAt(creek.id).length >= traitsOf(creek.profile.site).crewMax) return 'full';
       this.site(creek.id);
     }
-    worker.siteId = to;
+    station(worker, to);
     return 'moved';
   }
 
@@ -402,7 +426,7 @@ export class Crew {
     const here = this.workersAt(creekId);
     const worker = here[here.length - 1];
     if (!worker) return null;
-    worker.siteId = null;
+    station(worker, null);
     return worker;
   }
 
@@ -416,6 +440,7 @@ export class Crew {
     if (site.jobs.includes(job)) {
       site.jobs = site.jobs.filter((j) => j !== job);
       delete site.idle[job];
+      this.unassign(creek.id, job);
       const machine = machineFor(job);
       if (machine && removeMachine(site, machine)) this.spares[machine] += 1;
       return 'off';
@@ -423,6 +448,35 @@ export class Crew {
     if (!jobFits(job, creek)) return 'doesntFit';
     site.jobs.push(job);
     return 'on';
+  }
+
+  /**
+   * Ask a worker to take a job where they are (null: back to whatever's next). One worker to a job,
+   * so anyone else asked to do it is released from it, and a job that's off is switched on. `creek`
+   * is the stretch they're at, or null at the settling tub.
+   */
+  assignJob(workerId: number, job: JobKind | null, creek: Creek | null): AssignResult {
+    const worker = this.workers.find((w) => w.id === workerId);
+    if (!worker) return 'noWorker';
+    if (job === null) {
+      delete worker.job;
+      return 'cleared';
+    }
+    const siteId = worker.siteId;
+    if (siteId === null || (siteId !== TOWN_SITE && creek?.id !== siteId)) return 'notPlaced';
+    if (!canDo(worker, job)) return 'cantDo';
+    if (siteId === TOWN_SITE && !TOWN_JOBS.includes(job)) return 'doesntFit';
+    if (!this.site(siteId).jobs.includes(job)) {
+      const on = siteId === TOWN_SITE ? this.toggleTownJob(job) : this.toggleJob(creek!, job);
+      if (on !== 'on') return 'doesntFit';
+    }
+    this.unassign(siteId, job);
+    worker.job = job;
+    return 'assigned';
+  }
+
+  private unassign(siteId: number, job: JobKind): void {
+    for (const worker of this.workersAt(siteId)) if (worker.job === job) delete worker.job;
   }
 
   /**
@@ -441,7 +495,7 @@ export class Crew {
   }
 
   closeSite(creekId: number): void {
-    for (const worker of this.workersAt(creekId)) worker.siteId = null;
+    for (const worker of this.workersAt(creekId)) station(worker, null);
     const index = this.sites.findIndex((s) => s.creekId === creekId);
     if (index < 0) return;
     const site = this.sites[index]!;
@@ -454,8 +508,9 @@ export class Crew {
   }
 
   /**
-   * Jobs at a stretch that have someone on them, in list order. Operator jobs take an operator;
-   * other jobs take a hand first, and a spare operator if no hand is free.
+   * Jobs at a stretch that have someone on them, in list order. A job someone was asked to take is
+   * theirs. Of the rest, operator jobs take an operator; other jobs take a hand first, and a spare
+   * operator if no hand is free.
    */
   staffedJobs(creekId: number): JobKind[] {
     return this.assignments(creekId).map((a) => a.job);
@@ -465,11 +520,18 @@ export class Crew {
   assignments(creekId: number): { job: JobKind; worker: Worker }[] {
     const site = this.findSite(creekId);
     if (!site) return [];
-    const hands = this.workersAt(creekId).filter((w) => w.role === 'hand');
-    const operators = this.workersAt(creekId).filter((w) => w.role === 'operator');
+    const here = this.workersAt(creekId);
+    const asked = new Map<JobKind, Worker>();
+    for (const job of site.jobs) {
+      const worker = here.find((w) => w.job === job && canDo(w, job));
+      if (worker) asked.set(job, worker);
+    }
+    const spoken = new Set(asked.values());
+    const hands = here.filter((w) => w.role === 'hand' && !spoken.has(w));
+    const operators = here.filter((w) => w.role === 'operator' && !spoken.has(w));
     const out: { job: JobKind; worker: Worker }[] = [];
     for (const job of site.jobs) {
-      const worker = OPERATOR_JOBS.includes(job) ? operators.shift() : (hands.shift() ?? operators.shift());
+      const worker = asked.get(job) ?? (OPERATOR_JOBS.includes(job) ? operators.shift() : (hands.shift() ?? operators.shift()));
       if (worker) out.push({ job, worker });
     }
     return out;

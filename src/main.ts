@@ -1340,6 +1340,14 @@ async function start(): Promise<void> {
       else if (result === 'claimLapsed') hud.toast(`The claim on ${target?.profile.name ?? 'that stretch'} has lapsed: pay its fees in town first.`);
       else if (result === 'homeCreek') hud.toast('The Home Creek is yours alone: no crew there.');
     },
+    assignJob: (workerId, job) => {
+      const worker = crew.workers.find((w) => w.id === workerId);
+      if (!worker || worker.siteId === null) return;
+      const creek = worker.siteId === TOWN_SITE ? null : region.creek(worker.siteId);
+      const result = crew.assignJob(workerId, job, creek);
+      if (result === 'cantDo') hud.toast(`${worker.name} can't do that: the machines need an operator.`);
+      else if (result === 'doesntFit') hud.toast("That work doesn't fit the ground there.");
+    },
     openSpiral: () => {
       if (!session.owns('spiralWheel')) return;
       if (mode !== 'town' && !(mode === 'bank' && region.allows(creek, 'spiralWheel'))) {
