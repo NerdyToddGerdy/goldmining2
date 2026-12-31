@@ -1,4 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
+import { pebbleOutline } from './pebble';
 import { PAN_TUNING, PAN_VOLUME, type GoldPiece, type Pan, type PanControls, type PanSide, type PanStepEvents, type PanningSession } from '../sim';
 
 /**
@@ -25,7 +26,9 @@ const COLORS = {
   /** The finest, heaviest residue left under the gold in a concentrate pan. */
   residue: [0x0f0e0d, 0x171514],
   clay: 0x8a5d3b,
-  rock: [0x77746c, 0x8d8a80, 0x6a665e],
+  /** Creek stones: greys, a slate and two browns, none near enough to yellow to pass for gold. */
+  rock: [0x827e74, 0x97938a, 0x6c6a66, 0x67727a, 0x86705e, 0x756a5c],
+  rockEdge: 0x1b1a18,
   water: 0x4f8a8c,
   mud: 0x7a5a3a,
   gold: 0xe6b940,
@@ -91,8 +94,9 @@ export class PanView extends Container {
   private readonly hands = new Graphics();
   private readonly spray = new Graphics();
   private readonly vialGraphics = new Graphics();
-  private readonly vialLabel = new Text({ text: '', style: { fill: 0xefe6cf, fontSize: 14, fontFamily: 'Georgia, serif' } });
-  /** Under the concentrate jar: how full it is. */
+  /** Under the vial: its name, and the gold in it. */
+  private readonly vialLabel = new Text({ text: '', style: { fill: 0xefe6cf, fontSize: 13, fontFamily: 'Georgia, serif', align: 'center' } });
+  /** Under the concentrate jar: its name, and how full it is. */
   private readonly jarLabel = new Text({ text: '', style: { fill: 0xefe6cf, fontSize: 13, fontFamily: 'Georgia, serif', align: 'center' } });
   /** Under the classifier's bucket, when there is one here: how many pans are left in it. */
   private readonly bucketLabel = new Text({ text: '', style: { fill: 0xefe6cf, fontSize: 13, fontFamily: 'Georgia, serif', align: 'center' } });
@@ -137,6 +141,7 @@ export class PanView extends Container {
     super();
     this.body.addChild(this.contents, this.hands);
     this.bucketLabel.anchor.set(0.5, 0);
+    this.vialLabel.anchor.set(0.5, 0);
     this.jarLabel.anchor.set(0.5, 0);
     this.addChild(this.body, this.spray, this.vialGraphics, this.vialLabel, this.jarLabel, this.bucketLabel);
   }
@@ -151,9 +156,9 @@ export class PanView extends Container {
     // hides the vial and jar just when they matter.
     const top = height < 500 ? 104 : 150;
     this.vialGraphics.position.set(width - 90, top);
-    this.vialLabel.position.set(width - 96, top + 122);
-    this.bucketLabel.position.set(width - 90 - 98, top + 122);
-    this.jarLabel.position.set(width - 90 - 38, top + 122);
+    this.vialLabel.position.set(width - 90 + 13, top + 116);
+    this.bucketLabel.position.set(width - 90 - 98, top + 116);
+    this.jarLabel.position.set(width - 90 - 38, top + 116);
   }
 
   setPan(pan: Pan): void {
@@ -176,7 +181,7 @@ export class PanView extends Container {
     );
     this.clayBlobs = pan.clay > 0.005 ? Array.from({ length: CLAY_BLOBS }, () => grain(0.7, 7, 12, COLORS.clay)) : [];
     this.initialClayBlobs = this.clayBlobs.length;
-    this.rockGrains = new Map(pan.rocks.map((rock) => [rock.id, grain(0.7, 11, 17, pick(COLORS.rock))]));
+    this.rockGrains = new Map(pan.rocks.map((rock) => [rock.id, grain(0.7, 10, 18, pick(COLORS.rock))]));
   }
 
   /**
@@ -362,8 +367,7 @@ export class PanView extends Container {
       if (pan.phase === 'working') for (const d of this.dark) if (d.layer > settled) this.dot(g, d, darkShift, s);
       for (const c of this.clayBlobs) this.dot(g, c, heavyShift, s);
       for (const r of this.rockGrains.values()) {
-        const p = this.grainPos(r, heavyShift);
-        g.circle(p.x, p.y, r.size * s).fill(r.color).stroke({ width: 1.5, color: 0x3c3a35 });
+        this.drawPebble(g, r, this.grainPos(r, heavyShift), s);
       }
     }
 
@@ -421,6 +425,18 @@ export class PanView extends Container {
 
     const spray = this.spray.clear();
     for (const p of this.particles) spray.circle(p.x, p.y, p.size).fill({ color: p.color, alpha: Math.min(1, p.life / p.maxLife + 0.2) });
+  }
+
+  /** A wet creek stone: its shadow on the floor, a darker underside, and light caught on top. */
+  private drawPebble(g: Graphics, rock: Grain, p: { x: number; y: number }, s: number): void {
+    const size = rock.size * s;
+    const outline = pebbleOutline(rock.layer, size);
+    const at = (dx: number, dy: number, k: number): number[] => outline.map((v, i) => (i % 2 === 0 ? p.x + dx + v * k : p.y + dy + v * k));
+    g.ellipse(p.x + size * 0.18, p.y + size * 0.38, size * 1.05, size * 0.62).fill({ color: COLORS.rockEdge, alpha: 0.5 });
+    g.poly(at(0, 0, 1)).fill(lerpColor(rock.color, COLORS.rockEdge, 0.42)).stroke({ width: 1.2, color: COLORS.rockEdge });
+    // The lit top sits up and to the left, leaving the darker underside showing below it.
+    g.poly(at(-size * 0.07, -size * 0.14, 0.76)).fill(rock.color);
+    g.poly(at(-size * 0.18, -size * 0.25, 0.36)).fill({ color: lerpColor(rock.color, 0xffffff, 0.35), alpha: 0.8 });
   }
 
   /**
@@ -489,8 +505,8 @@ export class PanView extends Container {
     v.roundRect(-58, 50, 40, 60, 6).fill({ color: 0xdfe8e6, alpha: 0.1 }).stroke({ width: 2, color: 0xdfe8e6, alpha: 0.4 });
     if (jarFill > 0) v.roundRect(-55, 107 - 54 * jarFill, 34, 54 * jarFill, 4).fill(COLORS.dark[1]);
 
-    this.vialLabel.text = `${mg.toFixed(1)} mg`;
-    this.jarLabel.text = `${Math.round(jarFill * 100)}%`;
+    this.vialLabel.text = `Vial\n${mg.toFixed(1)} mg`;
+    this.jarLabel.text = `Jar\n${Math.round(jarFill * 100)}%`;
 
     // The snuffer bottle, while it's in use: sand drawn up, specks in it, cloudy when overdrawn.
     const pan = session.pan;
@@ -507,9 +523,10 @@ export class PanView extends Container {
       }
     }
 
-    // The classifier's bucket, filling with screened dirt: what's left to pan from it.
-    this.bucketLabel.visible = bucket !== null;
-    if (!bucket) return;
+    // The classifier's bucket of screened dirt: what's left to pan from it. Shown only with
+    // something in it, so an empty one doesn't sit beside a jar pan.
+    this.bucketLabel.visible = bucket !== null && bucket.volume >= 0.005;
+    if (!bucket || bucket.volume < 0.005) return;
     const bFill = Math.min(1, bucket.volume / bucket.capacity);
     v.poly([-126, 58, -70, 58, -76, 110, -120, 110]).fill({ color: 0x7a7f86, alpha: 0.35 }).stroke({ width: 2, color: 0xdfe8e6, alpha: 0.4 });
     if (bFill > 0.002) {
@@ -518,7 +535,7 @@ export class PanView extends Container {
       v.poly([-123 + inset, top, -73 - inset, top, -78, 107, -118, 107]).fill(0x8b7a5a);
     }
     const pans = Math.ceil(bucket.volume / PAN_VOLUME - 0.05);
-    this.bucketLabel.text = bucket.volume < 0.005 ? 'bucket empty' : `${pans} pan${pans === 1 ? '' : 's'} left`;
+    this.bucketLabel.text = `${pans} pan${pans === 1 ? '' : 's'} left`;
   }
 
   private updateParticles(dt: number): void {
