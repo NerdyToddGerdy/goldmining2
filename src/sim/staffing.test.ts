@@ -603,3 +603,106 @@ describe('worker traits and foremen', () => {
   });
 });
 
+
+describe('choosing who does which job', () => {
+  /** A gravel bar with two hands and an operator, the hands hired first. */
+  function crewed(seed = 5) {
+    const s = setup(seed, 'gravelBar');
+    const { crew, session, creek, economy, region } = s;
+    for (const role of ['hand', 'hand', 'operator'] as const) {
+      crew.hire(session, false, role);
+      crew.send(creek, economy, region.home.id, role);
+    }
+    const [first, second, operator] = crew.workers;
+    return { ...s, first: first!, second: second!, operator: operator! };
+  }
+  const who = (crew: Crew, creekId: number) => crew.assignments(creekId).map((a) => [a.job, a.worker.id]);
+
+  it('fills jobs as before when nobody has been asked', () => {
+    const { crew, creek, first, second, operator } = crewed();
+    for (const job of ['haul', 'pan', 'prospect'] as const) crew.toggleJob(creek, job);
+    expect(who(crew, creek.id)).toEqual([['haul', first.id], ['pan', second.id], ['prospect', operator.id]]);
+  });
+
+  it('gives a worker the job they were asked to take, and fills the rest around them', () => {
+    const { crew, creek, first, second, operator } = crewed();
+    crew.toggleJob(creek, 'haul');
+    crew.toggleJob(creek, 'pan');
+    expect(crew.assignJob(first.id, 'pan', creek)).toBe('assigned');
+    expect(who(crew, creek.id)).toEqual([['haul', second.id], ['pan', first.id]]);
+    // Asking someone else takes it over.
+    expect(crew.assignJob(operator.id, 'pan', creek)).toBe('assigned');
+    expect(first.job).toBeUndefined();
+    expect(who(crew, creek.id)).toEqual([['haul', first.id], ['pan', operator.id]]);
+    expect(crew.assignJob(operator.id, null, creek)).toBe('cleared');
+    expect(who(crew, creek.id)).toEqual([['haul', first.id], ['pan', second.id]]);
+  });
+
+  it('switches on a job that is off, and forgets the choice when it is switched off', () => {
+    const { crew, creek, second } = crewed();
+    expect(crew.assignJob(second.id, 'prospect', creek)).toBe('assigned');
+    expect(who(crew, creek.id)).toEqual([['prospect', second.id]]);
+    crew.toggleJob(creek, 'prospect');
+    expect(second.job).toBeUndefined();
+  });
+
+  it('refuses work a worker or the ground cannot do', () => {
+    const { crew, creek, session, first, operator } = crewed();
+    expect(crew.assignJob(first.id, 'sluice', creek)).toBe('cantDo');
+    expect(crew.assignJob(operator.id, 'drywasher', creek)).toBe('doesntFit');
+    expect(crew.assignJob(999, 'pan', creek)).toBe('noWorker');
+    crew.hire(session, false, 'hand');
+    expect(crew.assignJob(crew.workers[3]!.id, 'pan', creek)).toBe('notPlaced');
+    expect(crew.findSite(creek.id)?.jobs ?? []).toEqual([]);
+  });
+
+  it('forgets the choice when the worker is moved, recalled, let go or the claim is given up', () => {
+    const { crew, creek, economy, region, first, second, operator } = crewed();
+    crew.toggleJob(creek, 'haul');
+    crew.assignJob(second.id, 'pan', creek);
+    crew.moveTo(second.id, TOWN_SITE, null, economy, region.home.id);
+    expect(second.job).toBeUndefined();
+    // The job stays on and goes to whoever is next.
+    expect(who(crew, creek.id)).toEqual([['haul', first.id], ['pan', operator.id]]);
+    crew.moveTo(second.id, creek.id, creek, economy, region.home.id);
+    expect(second.job).toBeUndefined();
+    crew.assignJob(operator.id, 'pan', creek);
+    crew.recall(creek.id);
+    expect(operator.job).toBeUndefined();
+    crew.assignJob(first.id, 'pan', creek);
+    crew.dismiss(first.id);
+    expect(who(crew, creek.id)).toEqual([['haul', second.id]]);
+    crew.assignJob(second.id, 'pan', creek);
+    crew.closeSite(creek.id);
+    expect(second.job).toBeUndefined();
+  });
+
+  it('works at the settling tub too', () => {
+    const { crew, session } = setup(5);
+    crew.hire(session, false, 'hand');
+    crew.hire(session, false, 'hand');
+    crew.sendToTown('hand');
+    crew.sendToTown('hand');
+    const [first, second] = crew.workers;
+    expect(crew.assignJob(second!.id, 'finish', null)).toBe('assigned');
+    expect(crew.assignJob(first!.id, 'pan', null)).toBe('doesntFit');
+    crew.toggleTownJob('magnet');
+    expect(who(crew, TOWN_SITE)).toEqual([['finish', second!.id], ['magnet', first!.id]]);
+    crew.toggleTownJob('finish');
+    expect(second!.job).toBeUndefined();
+  });
+
+  it('keeps the choice through a save, and drops one a worker could not have been given', () => {
+    const { crew, region, session, creek, economy, first } = crewed();
+    crew.assignJob(first.id, 'pan', creek);
+    const save = JSON.parse(JSON.stringify(createSave(region, session, { screen: 'creek', creekId: creek.id, spotId: null }, 0, { economy, crew })));
+    expect(loadSave(save, createRng(2))!.crew.workers[0]!.job).toBe('pan');
+    save.crew.workers[0].job = 'sluice';
+    save.crew.workers[1].job = '<img>';
+    const loaded = loadSave(save, createRng(2))!.crew;
+    expect(loaded.workers[0]!.job).toBeUndefined();
+    expect(loaded.workers[1]!.job).toBeUndefined();
+    const older = loadSave({ ...save, version: 26 }, createRng(2));
+    expect(older).not.toBeNull();
+  });
+});
