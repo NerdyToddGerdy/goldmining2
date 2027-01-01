@@ -193,6 +193,8 @@ async function start(): Promise<void> {
   });
   // No long-press menus over the game: a held finger is shaking the pan or carrying a shovelful.
   document.addEventListener('contextmenu', (e) => e.preventDefault());
+  app.canvas.setAttribute('role', 'img');
+  app.canvas.setAttribute('aria-label', 'The gold creek');
   host.appendChild(app.canvas);
 
   const rng = createRng(Date.now());
