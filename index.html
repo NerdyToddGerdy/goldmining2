@@ -27,31 +27,48 @@
         --edge-t: max(10px, env(safe-area-inset-top));
       }
       #game { position: fixed; inset: 0; }
-      /* Title card: a gold pan with a little colour in it, the name, and how to begin. */
+      /*
+       * Title screen: the creek shows through, lit up, and the name and start button sit on a page
+       * out of the prospector's field book (the same paper as the notebook on the region map).
+       */
       #start {
-        position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-        padding: 16px; text-align: center; background: rgba(20, 26, 18, 0.88); color: #efe6cf; cursor: pointer; z-index: 10; user-select: none;
+        position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+        padding: var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l); overflow-y: auto; cursor: pointer; z-index: 10; user-select: none;
+        background: radial-gradient(ellipse at 50% 45%, rgba(255, 226, 150, 0.12) 30%, rgba(14, 22, 12, 0.42) 100%);
       }
-      .start-pan {
-        position: relative; width: 112px; height: 112px; border-radius: 50%;
-        background: radial-gradient(circle at 50% 50%, #3b3f3a 0 44%, #2a2d29 45% 62%, #4a4d48 63% 70%, #1f211e 71%);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), inset 0 0 0 2px #5a5e57;
+      /* Only while the title is up: brighten the creek, and put the controls it covers away. */
+      body:has(#start) #game { filter: brightness(1.3) saturate(1.3); }
+      body:has(#start) .hud, body:has(#start) #sound, body:has(#start) #fullscreen { visibility: hidden; }
+      .start-card {
+        display: flex; flex-direction: column; align-items: center; gap: 12px; box-sizing: border-box;
+        width: min(480px, 100%); padding: 18px 28px 10px; text-align: center;
+        color: #3a3830; background: #ece0ad; border-top: 10px solid #4b5530; border-radius: 3px;
+        box-shadow: 0 18px 44px rgba(10, 14, 6, 0.55), inset 3px 0 0 rgba(75, 85, 48, 0.25);
       }
-      .start-pan i { position: absolute; width: 5px; height: 4px; border-radius: 50%; background: #f3d77a; box-shadow: 0 0 4px rgba(243, 215, 122, 0.8); }
-      .start-pan i:nth-child(1) { left: 49px; top: 58px; width: 7px; height: 5px; }
-      .start-pan i:nth-child(2) { left: 60px; top: 53px; }
-      .start-pan i:nth-child(3) { left: 55px; top: 64px; width: 3px; height: 3px; }
-      .start-pan i:nth-child(4) { left: 43px; top: 51px; width: 3px; height: 3px; }
-      .start-name { margin: 0; font: 700 clamp(30px, 6vw, 46px)/1.1 Georgia, serif; color: #f3d77a; letter-spacing: 0.01em; text-shadow: 0 2px 6px #000; }
-      .start-line { margin: 0; max-width: 32em; font: 16px/1.5 Georgia, serif; opacity: 0.8; }
+      .start-pan { width: 190px; height: 127px; }
+      .start-name { margin: 0; font: 700 clamp(30px, 6vw, 44px)/1.1 Georgia, serif; color: #4a3008; }
+      .start-line { margin: 0; max-width: 24em; font: 16px/1.5 Georgia, serif; }
       .start-prompt {
-        margin-top: 8px; padding: 9px 18px; border: 1px solid rgba(239, 230, 207, 0.5); border-radius: 4px;
-        font: 600 16px system-ui, sans-serif; background: rgba(20, 26, 18, 0.7);
+        box-sizing: border-box; width: 100%; min-height: 56px; margin-top: 4px; padding: 15px 18px;
+        font: 700 19px/1.3 system-ui, sans-serif; color: #2b1d00; background: #f2bf36;
+        border: 2px solid #6b4a08; border-radius: 6px; box-shadow: 0 4px 0 #6b4a08;
       }
-      #start a { color: #f3d77a; font: 14px system-ui, sans-serif; padding: 8px; }
+      @media (hover: hover) { #start:hover .start-prompt { background: #ffd052; } }
+      #start:active .start-prompt { transform: translateY(3px); box-shadow: 0 1px 0 #6b4a08; }
+      #start:focus-visible { outline: none; }
+      #start:focus-visible .start-prompt { outline: 3px solid #3a3830; outline-offset: 5px; }
+      #start a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; color: #4b5530; font: 14px system-ui, sans-serif; }
+      #start a:focus-visible { outline: 2px solid #3a3830; }
+      /* Short screens (phones held sideways): the pan beside the words, so it all fits. */
       @media (max-height: 500px) {
-        #start { gap: 8px; }
-        .start-pan { transform: scale(0.64); margin: -20px 0; }
+        .start-card {
+          display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 20px; row-gap: 8px; align-items: center;
+          width: min(640px, 100%); padding: 14px 24px 4px;
+        }
+        .start-card > * { grid-column: 2; justify-self: center; }
+        .start-card > .start-pan { grid-column: 1; grid-row: 1 / span 4; width: 200px; height: 134px; }
+        .start-card > .start-prompt { justify-self: stretch; }
+        .start-name { font-size: 30px; }
         .start-line { font-size: 14px; }
       }
       .hud { position: fixed; inset: 0; pointer-events: none; color: #efe6cf; font: 14px/1.4 system-ui, sans-serif; }
@@ -463,17 +480,25 @@
         #sound { bottom: calc(var(--edge-b) + 32px); }
         #sound.alone { bottom: var(--edge-b); }
       }
-      /* Phones held upright: the game is laid out landscape, so ask for a turn. */
+      /* Phones held upright: the game is laid out landscape, so show the creek and ask for a turn. */
       #rotate {
-        display: none; position: fixed; inset: 0; z-index: 20; flex-direction: column; gap: 18px;
-        align-items: center; justify-content: center; padding: 24px; text-align: center;
-        background: #1d2419; color: #efe6cf; font: 600 20px/1.4 Georgia, serif;
+        display: none; position: fixed; inset: 0; z-index: 20; flex-direction: column; align-items: center;
+        overflow: hidden; background: #264b50; color: #3a3830; text-align: center;
       }
-      #rotate svg { width: 72px; height: 72px; animation: turn 2.4s ease-in-out infinite; }
+      .rotate-creek { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .rotate-pan { position: relative; flex: 1; min-height: 0; width: min(420px, 94%); }
+      .rotate-card {
+        position: relative; box-sizing: border-box; width: min(400px, calc(100% - 32px));
+        margin-bottom: max(24px, env(safe-area-inset-bottom)); padding: 18px 20px 20px;
+        background: #ece0ad; border-top: 10px solid #4b5530; border-radius: 3px; box-shadow: 0 14px 34px rgba(8, 16, 14, 0.6);
+      }
+      .rotate-name { margin: 0 0 10px; font: 700 30px/1.15 Georgia, serif; color: #4a3008; }
+      .rotate-say { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0; font: 600 18px/1.35 Georgia, serif; text-align: left; }
+      .rotate-say svg { flex: none; width: 48px; height: 48px; animation: turn 2.4s ease-in-out infinite; }
       @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
       @media (orientation: portrait) and (max-width: 599px) { #rotate { display: flex; } }
       /* Asked for less motion: the phone icon stands still (the words say what to do). */
-      @media (prefers-reduced-motion: reduce) { #rotate svg { animation: none; } }
+      @media (prefers-reduced-motion: reduce) { .rotate-say svg { animation: none; } }
       /* Keyboard focus shows on every control: a gold ring on the dark HUD, graphite on paper and tags. */
       .hud button:focus-visible, .hud select:focus-visible, .hud input:focus-visible, #sound:focus-visible, #fullscreen:focus-visible {
         outline: 2px solid #f3d77a; outline-offset: 2px;
@@ -490,19 +515,54 @@
   </head>
   <body>
     <div id="game"></div>
+    <!-- The gold pan on the title and turn-your-phone screens. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="gold-pan" viewBox="0 0 240 160">
+        <ellipse cx="120" cy="96" rx="112" ry="60" fill="#0b1512" opacity="0.35" />
+        <ellipse cx="120" cy="80" rx="114" ry="70" fill="#2c2b29" stroke="#8b877c" stroke-width="5" />
+        <ellipse cx="120" cy="83" rx="102" ry="60" fill="#46443f" />
+        <path d="M34 62Q120 2 206 62M28 74Q36 46 62 34M212 74Q204 46 178 34" fill="none" stroke="#6b675e" stroke-width="3" stroke-linecap="round" />
+        <ellipse cx="120" cy="93" rx="82" ry="43" fill="#3f6f6c" />
+        <path d="M52 112Q120 162 196 104Q200 90 192 84Q170 138 52 112z" fill="#17191a" />
+        <g fill="#f2c443" stroke="#fff0a8" stroke-width="1" stroke-linejoin="round"><path d="M143 126l5.6 -4.9 7.7 2.1 -0.7 5.6 -7.7 2.8z" /><path d="M162 119l3.2 -2.8 4.4 1.2 -0.4 3.2 -4.4 1.6z" /><path d="M131 130l3.2 -2.8 4.4 1.2 -0.4 3.2 -4.4 1.6z" /><path d="M174 112l2.4 -2.1 3.3 0.9 -0.3 2.4 -3.3 1.2z" /><path d="M157 131l2.4 -2.1 3.3 0.9 -0.3 2.4 -3.3 1.2z" /><path d="M117.5 128l2 -1.75 2.75 0.75 -0.25 2 -2.75 1z" /><path d="M185.5 104l2 -1.75 2.75 0.75 -0.25 2 -2.75 1z" /></g>
+        <ellipse cx="96" cy="74" rx="13" ry="8" fill="#8d8573" transform="rotate(-18 96 74)" /><ellipse cx="120" cy="64" rx="9" ry="6" fill="#6a655a" transform="rotate(12 120 64)" /><ellipse cx="78" cy="91" rx="8" ry="6" fill="#9a8e74" transform="rotate(30 78 91)" /><ellipse cx="118" cy="82" rx="5" ry="4" fill="#7d786c" transform="rotate(0 118 82)" /><ellipse cx="143" cy="60" rx="5" ry="3.5" fill="#9a8e74" transform="rotate(-25 143 60)" />
+        <path d="M62 78q14-12 34-16M150 84q16 2 28 12" fill="none" stroke="#e4efe9" stroke-width="2" stroke-linecap="round" opacity="0.6" />
+      </symbol>
+    </svg>
     <!-- Browsers block audio until a user gesture, so play starts from a click. -->
     <div id="start" role="button" tabindex="0">
-      <div class="start-pan" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <h1 class="start-name">Gold Prospecting</h1>
-      <p class="start-line">A creek, a shovel and a pan. Read the ground, work the gravel, and follow the colour.</p>
-      <div class="start-prompt">Click to start at the creek</div>
-      <a href="https://nerdygerdy.net/" target="_blank" rel="noopener">More games at nerdygerdy.net</a>
+      <div class="start-card">
+        <svg class="start-pan" aria-hidden="true"><use href="#gold-pan" /></svg>
+        <h1 class="start-name">Gold Prospecting</h1>
+        <p class="start-line">A creek, a shovel and a pan. Read the ground, work the gravel, and follow the colour.</p>
+        <div class="start-prompt">Click to start at the creek</div>
+        <a href="https://nerdygerdy.net/" target="_blank" rel="noopener">More games at nerdygerdy.net</a>
+      </div>
     </div>
     <button id="sound" type="button">Sound on</button>
     <button id="fullscreen" type="button">Fullscreen</button>
     <div id="rotate" role="alert">
-      <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="4" width="20" height="40" rx="4" fill="none" stroke="#e6b940" stroke-width="3" /><circle cx="24" cy="38" r="2" fill="#e6b940" /></svg>
-      Turn your phone sideways to play.
+      <svg class="rotate-creek" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="390" height="844" fill="#264b50" />
+        <path d="M0 0H390V400Q300 450 220 425T0 450z" fill="#3f6f6c" />
+        <g opacity="0.55"><ellipse cx="44" cy="330" rx="20" ry="13" fill="#6a655a" transform="rotate(10 44 330)" /><ellipse cx="352" cy="372" rx="24" ry="15" fill="#7d786c" transform="rotate(-14 352 372)" /><ellipse cx="22" cy="640" rx="26" ry="16" fill="#6a655a" transform="rotate(18 22 640)" /><ellipse cx="368" cy="690" rx="18" ry="12" fill="#8d8573" transform="rotate(-8 368 690)" /></g>
+        <path d="M0 0H390V262Q340 288 292 270T190 282T96 292T0 280z" fill="#3e3826" />
+        <path d="M0 0H390V206Q320 240 250 222T120 236T0 226z" fill="#5b5236" />
+        <path d="M0 0H390V96Q300 132 210 108T0 124z" fill="#6a5f40" />
+        <ellipse cx="30" cy="262" rx="17" ry="11" fill="#7d786c" transform="rotate(-12 30 262)" /><ellipse cx="72" cy="276" rx="11" ry="8" fill="#9a8e74" transform="rotate(20 72 276)" /><ellipse cx="118" cy="258" rx="20" ry="12" fill="#6a655a" transform="rotate(8 118 258)" /><ellipse cx="160" cy="272" rx="9" ry="6" fill="#8d8573" transform="rotate(-30 160 272)" /><ellipse cx="214" cy="252" rx="15" ry="10" fill="#9a8e74" transform="rotate(14 214 252)" /><ellipse cx="256" cy="268" rx="21" ry="12" fill="#7d786c" transform="rotate(-8 256 268)" /><ellipse cx="306" cy="250" rx="12" ry="9" fill="#8d8573" transform="rotate(25 306 250)" /><ellipse cx="356" cy="262" rx="19" ry="12" fill="#6a655a" transform="rotate(-16 356 262)" /><ellipse cx="384" cy="240" rx="11" ry="8" fill="#9a8e74" transform="rotate(0 384 240)" /><ellipse cx="52" cy="92" rx="9" ry="6" fill="#8d8573" transform="rotate(10 52 92)" /><ellipse cx="98" cy="150" rx="6" ry="4" fill="#7d786c" transform="rotate(-20 98 150)" /><ellipse cx="300" cy="70" rx="13" ry="8" fill="#6a655a" transform="rotate(18 300 70)" /><ellipse cx="342" cy="168" rx="7" ry="5" fill="#9a8e74" transform="rotate(0 342 168)" /><ellipse cx="188" cy="40" rx="6" ry="4" fill="#8d8573" transform="rotate(30 188 40)" /><ellipse cx="244" cy="188" rx="5" ry="3.5" fill="#7d786c" transform="rotate(-10 244 188)" /><ellipse cx="36" cy="200" rx="12" ry="8" fill="#6a655a" transform="rotate(-24 36 200)" />
+        <g opacity="0.75"><ellipse cx="312" cy="612" rx="16" ry="7" fill="#6a655a" /><ellipse cx="334" cy="606" rx="9" ry="5" fill="#8d8573" /><ellipse cx="296" cy="614" rx="8" ry="4" fill="#7d786c" /><ellipse cx="66" cy="574" rx="14" ry="6" fill="#6a655a" /><ellipse cx="82" cy="570" rx="7" ry="4" fill="#8d8573" /></g>
+        <path d="M130 266l3.2 -2.8 4.4 1.2 -0.4 3.2 -4.4 1.6zM144.5 262l2 -1.75 2.75 0.75 -0.25 2 -2.75 1zM121.5 272l2 -1.75 2.75 0.75 -0.25 2 -2.75 1zM273 258l2.4 -2.1 3.3 0.9 -0.3 2.4 -3.3 1.2zM286 263l1.6 -1.4 2.2 0.6 -0.2 1.6 -2.2 0.8zM59.5 268l2 -1.75 2.75 0.75 -0.25 2 -2.75 1zM314 604l3.2 -2.8 4.4 1.2 -0.4 3.2 -4.4 1.6zM327.5 598l2 -1.75 2.75 0.75 -0.25 2 -2.75 1zM304 608l1.6 -1.4 2.2 0.6 -0.2 1.6 -2.2 0.8zM67 566l2.4 -2.1 3.3 0.9 -0.3 2.4 -3.3 1.2zM56 571l1.6 -1.4 2.2 0.6 -0.2 1.6 -2.2 0.8z" fill="#f2c443" stroke="#fff0a8" stroke-width="0.7" />
+        <path d="M0 288Q48 306 96 298T190 289T292 277T390 269" fill="none" stroke="#e4efe9" stroke-width="3" opacity="0.5" />
+        <path d="M18 352h62M292 316h54M330 470h46M8 520h40M262 556h38M60 730h70M280 770h56" stroke="#8fc2bd" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+      </svg>
+      <svg class="rotate-pan" viewBox="0 0 240 160" aria-hidden="true"><use href="#gold-pan" /></svg>
+      <div class="rotate-card">
+        <p class="rotate-name">Gold Prospecting</p>
+        <p class="rotate-say">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="4" width="20" height="40" rx="4" fill="none" stroke="#4a3008" stroke-width="3" /><circle cx="24" cy="38" r="2" fill="#4a3008" /></svg>
+          Turn your phone sideways to play.
+        </p>
+      </div>
     </div>
     <script type="module" src="./src/main.ts"></script>
   </body>
