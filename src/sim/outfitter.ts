@@ -25,114 +25,163 @@ export type GearId =
   | 'trommel'
   | 'spiralWheel';
 
+/** The shop's shelves, in the order they're shown. */
+export type Shelf = 'anywhere' | 'stretches' | 'sluice';
+
+export const SHELF_TITLES: Readonly<Record<Shelf, string>> = {
+  anywhere: 'Useful now, at the Home Creek too',
+  stretches: 'For the stretches you find',
+  sluice: 'To fit a hand sluice',
+};
+
 export interface GearItem {
   readonly id: GearId;
   readonly name: string;
   readonly price: number;
+  /** What it does, in a sentence or two. */
   readonly description: string;
+  /** Where it can be used, in a few words. */
+  readonly where: string;
+  readonly shelf: Shelf;
   /** Gear this fits onto, which has to be owned first. */
   readonly requires?: GearId;
 }
 
+/**
+ * What the outfitter sells, shelf by shelf and cheapest first. The Home Creek takes only a shovel
+ * and a pan, and it's the only ground a new player has, so what's useful there comes first.
+ */
 export const OUTFITTER: readonly GearItem[] = [
   {
-    id: 'classifier',
-    name: 'Hand classifier',
-    price: 15,
-    description: 'A screen over a bucket, with coarse and fine mesh. Shake your gravel through it: rocks stay on top to be checked for wedged pickers, and clean, even material goes to the pan or sluice. Too much for the narrow Home Creek; use it on the stretches you find.',
-  },
-  {
-    id: 'rocker',
-    name: 'Rocker box',
-    price: 20,
-    description: 'A box on curved rockers, with a screen, a canvas apron and riffles. Ladle water over the gravel and rock it on a steady beat: quicker than panning, and it needs no sluice site, only the water you carry. Rock too fast or flood it and gold goes out the end. For the stretches you find, not the narrow Home Creek.',
-  },
-  {
-    id: 'sluice',
-    name: 'Hand sluice',
-    price: 40,
-    description: 'A four-foot box with riffles and miner’s moss. It only sets up where a creek has steady water and a drop: look for creek bends.',
+    id: 'riffledPan',
+    name: 'Riffled pan',
+    price: 8,
+    shelf: 'anywhere',
+    where: 'Anywhere you pan',
+    description: 'Grooves on one side catch the heavies, so you can tip it harder and wash faster. Flip to the smooth side to finish: packed grooves hide the fines.',
   },
   {
     id: 'bigJar',
     name: 'Big concentrate jar',
     price: 10,
-    description: 'Holds three times as much black sand as your jar, so you can save more pans and sluice cleanouts before stopping to pan it down.',
-  },
-  {
-    id: 'magnet',
-    name: 'Magnet in a sleeve',
-    price: 6,
-    description: 'Pass it over your jar of black sand and the magnetite leaps up onto it, so the jar holds more and pans down faster. Held close it drags fine gold up too: shake the clump back before you strip it off. For use in town or on the stretches you find.',
-  },
-  {
-    id: 'riffledPan',
-    name: 'Riffled pan',
-    price: 8,
-    description: 'A plastic pan with riffles moulded into one side of the wall. Riffles toward the lip, you can tip it harder and wash faster: the grooves catch the heavies. But they hold sand back too, so flip it to the smooth side to finish, or the black sand packed in the grooves hides the fines. It is still just a pan: it works anywhere, the Home Creek included.',
-  },
-  {
-    id: 'finishingPan',
-    name: 'Finishing pan',
-    price: 8,
-    description: 'A small, deep-riffled pan for panning down your jar. Tip it a little less than the steel pan and it keeps far more of the fine gold, working the black sand to a thin tail that hides less. Used in town and on the stretches you find, not at the Home Creek.',
+    shelf: 'anywhere',
+    where: 'In town and anywhere you pan',
+    description: 'Holds three times as much black sand as your jar, so you stop to pan it down less often.',
   },
   {
     id: 'snuffer',
     name: 'Snuffer bottle',
     price: 4,
-    description: 'A squeeze bottle with a fine nozzle. At the reveal, touch it to the black-sand tail and draw the fine gold straight up. Work the tail thin first, or it misses specks; draw too greedily and the bottle clouds with sand and goes back to the jar. In town and on found stretches.',
+    shelf: 'stretches',
+    where: 'In town and on stretches you find',
+    description: 'At the reveal, touch it to the black-sand tail to draw up the fine gold. Work the tail thin first, or it misses specks.',
+  },
+  {
+    id: 'magnet',
+    name: 'Magnet in a sleeve',
+    price: 6,
+    shelf: 'stretches',
+    where: 'In town and on stretches you find',
+    description: 'Pulls magnetite out of your jar of black sand, so it holds more and pans down faster. Shake the clump back before you strip it, or fine gold goes too.',
+  },
+  {
+    id: 'finishingPan',
+    name: 'Finishing pan',
+    price: 8,
+    shelf: 'stretches',
+    where: 'In town and on stretches you find',
+    description: 'A small pan for panning down your jar. Tip it a little less than the steel pan and it keeps far more of the fine gold.',
   },
   {
     id: 'washTub',
     name: 'Wash tub',
     price: 8,
-    description: 'A galvanized tub to carry water to dry ground, so you can pan where there is no creek. Every pan muddies it, clay worst of all, and muddy water hides colour. Changing the water means another long haul.',
+    shelf: 'stretches',
+    where: 'Dry ground',
+    description: 'Carries water to dry ground, so you can pan where there is no creek. Every pan muddies it, and muddy water hides colour.',
+  },
+  {
+    id: 'classifier',
+    name: 'Hand classifier',
+    price: 15,
+    shelf: 'stretches',
+    where: 'On stretches you find',
+    description: 'A screen over a bucket. Shake gravel through it: big rocks stay on top, and clean, even gravel goes to the pan or sluice.',
+  },
+  {
+    id: 'rocker',
+    name: 'Rocker box',
+    price: 20,
+    shelf: 'stretches',
+    where: 'On stretches you find',
+    description: 'Ladle water over the gravel and rock it on a steady beat. Quicker than panning, and it needs no sluice site. Rock too fast and gold goes out the end.',
+  },
+  {
+    id: 'sluice',
+    name: 'Hand sluice',
+    price: 40,
+    shelf: 'stretches',
+    where: 'Creek bends and other sluice sites',
+    description: 'A four-foot box with riffles and miner’s moss. Sets up where a creek has steady water and a drop: look for creek bends.',
   },
   {
     id: 'drywasher',
     name: 'Drywasher',
     price: 45,
-    description: 'A screen over a sloped riffle tray with a cloth bottom and a hand bellows under it. Pump the bellows and air lifts the light sand away while the heavies settle into the drawer. No water at all: the tool for a dry wash. Mind the air gate, the dust in the cloth, and dry clay on the screen.',
-  },
-  {
-    id: 'highbanker',
-    name: 'Highbanker',
-    price: 90,
-    description: 'A sluice box on a stand with a hopper, a spray bar and a little gas engine and pump. It sets up on the bank, so you shovel straight into the hopper and it moves far more gravel than the hand sluice. Prime the pump, mind the throttle and the heat, and keep it fuelled. Needs strong water and room: a creek bend, a gravel bar, or a ravine.',
-  },
-  {
-    id: 'trommel',
-    name: 'Trommel',
-    price: 180,
-    description: 'A rotating screen drum on a frame, with a spray bar through it and a riffled deck underneath, run by a small engine. It eats rocky, clayey gravel a highbanker would choke on, and a lot of it: tumbling breaks the clay, fines drop to the deck, rocks roll out the end. Set the drum speed and the spray. Too slow and clay balls carry gold out whole; too fast and it flings fines out with the rocks. It needs a wide, level bar: gravel bars only.',
+    shelf: 'stretches',
+    where: 'Dry washes',
+    description: 'Pump the bellows: air lifts the light sand away and the gold settles in the drawer. Needs no water, so it’s the tool for a dry wash.',
   },
   {
     id: 'spiralWheel',
     name: 'Spiral wheel',
     price: 70,
-    description: 'A tilted wheel with spiral grooves and a spray bar, for finishing your jar. Black sand climbs the spiral and spills off the rim; gold rides the grooves to a cup in the centre. Set the tilt, the spray and the feed: too hard and fines go over the rim, too gentle or fed too fast and the centre crowds and the cup comes up dirty. It needs water and room to stand: in town, or on a stretch you found with a creek, never the Home Creek.',
+    shelf: 'stretches',
+    where: 'In town and on creek stretches you find',
+    description: 'A tilted wheel that finishes your jar: black sand spills off the rim while gold rides to a cup in the centre. Set the tilt, spray and feed.',
   },
   {
-    id: 'riffleMat',
-    name: 'Riffle insert and ribbed mat',
-    price: 25,
-    requires: 'sluice',
-    description: 'Deeper riffles over a ribbed mat in place of plain moss. Catches more of the fine gold and holds it when the water runs hard. You only see the difference at cleanout.',
+    id: 'highbanker',
+    name: 'Highbanker',
+    price: 90,
+    shelf: 'stretches',
+    where: 'Creek bends, gravel bars and ravines',
+    description: 'A sluice on a stand with a hopper, pump and small engine. Moves far more gravel than the hand sluice. Mind the throttle and heat, and keep it fuelled.',
+  },
+  {
+    id: 'trommel',
+    name: 'Trommel',
+    price: 180,
+    shelf: 'stretches',
+    where: 'Gravel bars',
+    description: 'A turning screen drum with a spray bar, for rocky, clayey gravel a highbanker would choke on. Too slow and clay carries gold out; too fast and it flings out the fines.',
   },
   {
     id: 'legs',
     name: 'Adjustable legs',
     price: 12,
+    shelf: 'sluice',
     requires: 'sluice',
-    description: 'Screw legs for the sluice, so you set its slope instead of taking the drop the site gives you. Worth it where a site is too flat (gravel piles up) or too steep (gold shoots through).',
+    where: 'With your hand sluice',
+    description: 'Set the sluice’s slope yourself. Worth it where a site is too flat (gravel piles up) or too steep (gold shoots through).',
+  },
+  {
+    id: 'riffleMat',
+    name: 'Riffle insert and ribbed mat',
+    price: 25,
+    shelf: 'sluice',
+    requires: 'sluice',
+    where: 'With your hand sluice',
+    description: 'Deeper riffles over a ribbed mat. Catches more fine gold and holds it when the water runs hard. You see the difference at cleanout.',
   },
   {
     id: 'pump',
     name: 'Recirculating pump',
     price: 60,
+    shelf: 'sluice',
     requires: 'sluice',
-    description: 'A small gas pump that feeds the sluice from a settling pool. It runs a sluice where there is room and a drop but the creek is too thin, for as long as its fuel lasts. It buys nothing at a strong creek.',
+    where: 'With your hand sluice',
+    description: 'Feeds the sluice from a settling pool where the creek is too thin, for as long as its fuel lasts. It buys nothing at a strong creek.',
   },
 ];
 

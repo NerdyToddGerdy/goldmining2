@@ -40,6 +40,7 @@ import {
   type SpiralStepEvents,
   MIN_CONCENTRATE,
   OUTFITTER,
+  SHELF_TITLES,
   ROCKER_TUNING,
   HIGHBANKER_TUNING,
   TROMMEL_TUNING,
@@ -1118,7 +1119,8 @@ export class Hud {
       const offers = region.offers.map(({ lead, price }) => {
         return `<div class="notice">${leadHeader(lead)}${priceTag(`data-action="buy" data-lead="${lead.id}"`, price, session.cash)}</div>`;
       });
-      const gear = OUTFITTER.map((item) => {
+      const gear = OUTFITTER.map((item, i) => {
+        const heading = OUTFITTER[i - 1]?.shelf === item.shelf ? '' : `<h4 class="shelf">${SHELF_TITLES[item.shelf]}</h4>`;
         const place = session.sluicePlace;
         const base = item.requires ? OUTFITTER.find((g) => g.id === item.requires)! : null;
         const owned = session.owns(item.id);
@@ -1130,7 +1132,7 @@ export class Hud {
         const side = owned
           ? '<span class="stamp">Yours</span>'
           : priceTag(`data-action="gear" data-gear="${item.id}"`, item.price, session.cash, base && !session.owns(base.id) ? 'Needs the ' + base.name.toLowerCase() : null);
-        return ware(item.name, `<p class="small">${item.description}</p>${note}`, side, owned);
+        return heading + ware(item.name, `<p class="small">${item.description}</p><p class="small where">${item.where}</p>${note}`, side, owned);
       });
       const crew = state.crew;
       gear.push(
