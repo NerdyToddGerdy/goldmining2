@@ -329,6 +329,7 @@ export class BankView extends Container {
 
     // Far bank and sky strip, then the ground in cross-section.
     g.rect(0, 0, W, sy).fill(SKY_BANK);
+    this.drawFarBank(g, this.creek.profile.site, W, sy);
     g.rect(0, sy, W, H - sy).fill(UNKNOWN_GROUND);
     this.drawStrata(g, spot, W * 0.8);
     // Creek on the right: a dry wash has only a sandy bed, and a ravine's far wall is bare rock.
@@ -348,6 +349,16 @@ export class BankView extends Container {
       g.stroke({ width: 2, color: 0x7fb3b0, alpha: 0.35 });
     }
     g.rect(0, sy - 4, creekX, 6).fill(site === 'dryWash' ? 0x8a7d5a : site === 'gravelBar' ? 0xa99b76 : site === 'oldDiggings' ? 0x8c8676 : 0x4d6b35);
+    if (site !== 'dryWash' && site !== 'gravelBar' && site !== 'oldDiggings') {
+      // Grass along the lip, and the darker root line under it.
+      g.rect(0, sy + 2, creekX, 5).fill({ color: 0x1f170e, alpha: 0.35 });
+      for (let i = 0; i < creekX / 11; i++) {
+        const x = i * 11 + ((i * 7) % 5);
+        const h = 5 + ((i * 13) % 7);
+        g.moveTo(x, sy - 2).lineTo(x - 3, sy - 2 - h).moveTo(x, sy - 2).lineTo(x + 2, sy - 3 - h);
+      }
+      g.stroke({ width: 2, color: 0x5f7f40 });
+    }
     // Old workings: the old-timers' tailings heaped along the far bank, grey and washed.
     if (site === 'oldDiggings') {
       // Mounds on the ground at the left, clear of the hole: half-domes of grey washed gravel.
@@ -376,6 +387,26 @@ export class BankView extends Container {
     for (const c of this.clods) fx.circle(c.x, c.y, 4).fill({ color: c.color, alpha: Math.min(1, c.life * 3) });
   }
 
+  /** The far side of the creek, behind the hole: two ridges, and pines where anything would grow. */
+  private drawFarBank(g: Graphics, site: string, W: number, sy: number): void {
+    const bare = site === 'dryWash' || site === 'ravine';
+    const ridge = (base: number, swing: number, shift: number): number[] => {
+      const line = [0, sy];
+      for (let x = 0; x <= W + 24; x += 24) line.push(x, sy - base - swing * (Math.sin(x / 170 + shift) + 0.5 * Math.sin(x / 61 + shift * 2)));
+      return [...line, W + 24, sy];
+    };
+    g.poly(ridge(sy * 0.42, sy * 0.1, 0.6)).fill(bare ? 0x6b5f45 : 0x53502f);
+    if (!bare) {
+      for (let i = 0; i < W / 34; i++) {
+        const x = i * 34 + ((i * 17) % 23);
+        const h = sy * (0.2 + ((i * 29) % 10) / 70);
+        const y = sy - sy * 0.16;
+        g.poly([x - h * 0.24, y, x, y - h, x + h * 0.24, y]).fill(0x3d4226);
+      }
+    }
+    g.poly(ridge(sy * 0.18, sy * 0.04, 2.4)).fill(bare ? 0x5c5039 : 0x45472a);
+  }
+
   /**
    * Faint bands in the ground not yet dug: topsoil, then gravel, then bedrock, the way a cut bank
    * nearby would show them. Their edges wander, so they tell roughly how deep each lies, not
@@ -392,6 +423,22 @@ export class BankView extends Container {
       depth += layer.initialLoads;
     }
     const seed = spot.id * 1.7;
+    // Topsoil: dark at the grass and paling downward, with roots hanging in it and a few stones.
+    const soil = Math.max(24, (bands[1]?.top ?? this.height_) - sy);
+    for (let i = 0; i < 4; i++) g.rect(0, sy, right, (soil * (4 - i)) / 7).fill({ color: 0x140e07, alpha: 0.1 });
+    for (let k = 0; k < Math.floor(right / 70); k++) {
+      const x = k * 70 + ((k * 31 + spot.id * 13) % 47);
+      const len = Math.min(soil * 0.55, 18 + ((k * 23 + spot.id * 5) % 34));
+      const lean = ((k * 19) % 15) - 7;
+      g.moveTo(x, sy + 2).quadraticCurveTo(x + lean, sy + len * 0.5, x + lean * 0.4, sy + len);
+      g.moveTo(x + lean * 0.5, sy + len * 0.45).lineTo(x + lean * 0.5 + 9, sy + len * 0.75);
+    }
+    g.stroke({ width: 1.5, color: 0x6b5236, alpha: 0.55 });
+    for (let k = 0; k < Math.floor(right / 110); k++) {
+      const x = k * 110 + ((k * 47 + spot.id * 17) % 83);
+      const y = sy + soil * 0.3 + ((k * 41 + spot.id * 7) % Math.max(8, soil * 0.55));
+      g.ellipse(x, y, 6 + (k % 4) * 2, 4 + (k % 3)).fill({ color: 0x5b4c38, alpha: 0.7 });
+    }
     const edge = (x: number, i: number): number => 7 * Math.sin(x / 83 + seed + i * 2.3) + 4 * Math.sin(x / 29 + seed * 1.3 + i);
     bands.forEach((band, i) => {
       if (i === 0) return; // The topsoil is the ground's own colour.

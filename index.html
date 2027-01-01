@@ -173,6 +173,8 @@
       .hud-panel .applicant { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid rgba(239, 230, 207, 0.1); }
       .hud-panel .applicant p { margin: 0; }
       .hud-panel .ware { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid rgba(239, 230, 207, 0.12); }
+      .hud-panel .ware > div { font-size: 13px; line-height: 1.45; color: rgba(239, 230, 207, 0.86); }
+      .hud-panel .ware b { font: 700 16px/1.25 Georgia, serif; color: #f6ecd0; }
       .hud-panel .tab-body > .ware:first-child { border-top: none; padding-top: 4px; }
       .hud-panel .ware p { margin: 2px 0 0; }
       .hud-panel .ware.owned > div { opacity: 0.7; }
@@ -188,7 +190,7 @@
       .hud .hud-panel .ware:nth-of-type(even) button.tag, .hud .hud-panel .notice:nth-of-type(even) button.tag { transform: rotate(-2deg); }
       @media (hover: hover) { .hud .hud-panel button.tag:not(:disabled):hover { --manila: #e8cb92; } }
       .hud .hud-panel button.tag:not(:disabled):active { --manila: #c9a86a; }
-      .hud .hud-panel button.tag:disabled { opacity: 0.6; cursor: default; }
+      .hud .hud-panel button.tag:disabled { --manila: #b99f70; opacity: 0.9; cursor: default; }
       .hud-panel .tag-price { font: 700 19px/1.1 Kalam, cursive; }
       .hud-panel .tag-why { font: 600 11px/1.2 system-ui, sans-serif; opacity: 0.8; white-space: nowrap; }
       .hud-panel .stamp {
