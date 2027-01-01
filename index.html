@@ -489,12 +489,14 @@
       .rotate-pan { position: relative; flex: 1; min-height: 0; width: min(420px, 94%); }
       .rotate-card {
         position: relative; box-sizing: border-box; width: min(400px, calc(100% - 32px));
-        margin-bottom: max(24px, env(safe-area-inset-bottom)); padding: 18px 20px 20px;
+        margin-bottom: max(24px, env(safe-area-inset-bottom)); padding: 18px 20px 6px;
         background: #ece0ad; border-top: 10px solid #4b5530; border-radius: 3px; box-shadow: 0 14px 34px rgba(8, 16, 14, 0.6);
       }
       .rotate-name { margin: 0 0 10px; font: 700 30px/1.15 Georgia, serif; color: #4a3008; }
       .rotate-say { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0; font: 600 18px/1.35 Georgia, serif; text-align: left; }
       .rotate-say svg { flex: none; width: 48px; height: 48px; animation: turn 2.4s ease-in-out infinite; }
+      #rotate a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; padding: 0 10px; color: #4b5530; font: 14px system-ui, sans-serif; }
+      #rotate a:focus-visible { outline: 2px solid #3a3830; }
       @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
       @media (orientation: portrait) and (max-width: 599px) { #rotate { display: flex; } }
       /* Asked for less motion: the phone icon stands still (the words say what to do). */
@@ -562,6 +564,7 @@
           <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="4" width="20" height="40" rx="4" fill="none" stroke="#4a3008" stroke-width="3" /><circle cx="24" cy="38" r="2" fill="#4a3008" /></svg>
           Turn your phone sideways to play.
         </p>
+        <a href="https://nerdygerdy.net/" target="_blank" rel="noopener">More games at nerdygerdy.net</a>
       </div>
     </div>
     <script type="module" src="./src/main.ts"></script>
