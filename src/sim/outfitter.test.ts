@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Creek, DigSpot } from './creek';
-import { FUEL_CAN, OUTFITTER, buyFuel, buyGear } from './outfitter';
+import { FUEL_CAN, OUTFITTER, SHELF_TITLES, buyFuel, buyGear } from './outfitter';
+import { siteAllows, type SiteGear } from './sites';
 import { totalMg } from './pan';
 import { PanningSession } from './panningSession';
 import { Region } from './region';
@@ -258,5 +259,28 @@ describe('sluice upgrades', () => {
     expect(loaded.session.sluiceKit.pump).toBeNull();
     expect(loaded.session.sluiceAt(bend.id, site.id)!.slope).toBe(site.sluiceSite!.slope);
     for (const creek of loaded.region.creeks) expect(creek.profile.pumpSites).toBe(0);
+  });
+});
+
+describe('The shop’s shelves', () => {
+  it('puts what works at the Home Creek first, then the rest shelf by shelf, cheapest first', () => {
+    const shelves = Object.keys(SHELF_TITLES);
+    const order = OUTFITTER.map((g) => shelves.indexOf(g.shelf) * 1000 + g.price);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(OUTFITTER[0]!.shelf).toBe('anywhere');
+  });
+
+  it('never calls gear useful at the Home Creek when the creek won’t take it', () => {
+    const siteGear: readonly string[] = ['classifier', 'rocker', 'magnet', 'highbanker', 'drywasher', 'washTub', 'trommel', 'spiralWheel'] satisfies SiteGear[];
+    for (const g of OUTFITTER.filter((i) => i.shelf === 'anywhere')) expect(siteGear).not.toContain(g.id);
+    for (const g of siteGear) expect(siteAllows('homeCreek', g as SiteGear)).toBe(false);
+  });
+
+  it('shelves gear that needs the sluice with the sluice’s own parts', () => {
+    for (const g of OUTFITTER) expect(g.shelf === 'sluice').toBe(g.requires === 'sluice');
+  });
+
+  it('keeps each description short enough to read at a glance', () => {
+    for (const g of OUTFITTER) expect(g.description.length, g.name).toBeLessThanOrEqual(175);
   });
 });
